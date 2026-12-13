@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cuisine">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Cuisine</title>
+<style>
+:root {
+  --fond: #f4eee5; --carte: #fffaf3; --texte: #2b2420; --doux: #85786b;
+  --accent: #c4572e; --accent-doux: #f3dccf; --ligne: #e6dccf; --ok: #4f7d4a;
+}
+body.nuit {
+  --fond: #12100e; --carte: #1d1916; --texte: #ece2d5; --doux: #9c8e80;
+  --accent: #e2875f; --accent-doux: #3a2a22; --ligne: #2e2723; --ok: #8bb685;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--fond); color: var(--texte);
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 18px; line-height: 1.4;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button, input, textarea, select { font-family: inherit; font-size: 18px; color: inherit; }
+button {
+  background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px;
+  padding: 12px 18px; cursor: pointer; -webkit-user-select: none; user-select: none;
+  -webkit-appearance: none;
+}
+button.principal { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.danger { color: #b3261e; }
+input[type=text], input[type=search], textarea {
+  width: 100%; background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px;
+  padding: 12px; -webkit-appearance: none;
+}
+textarea { min-height: 140px; resize: vertical; }
+.doux { color: var(--doux); }
+.cache { display: none !important; }
+
+.vue { display: none; min-height: 100vh; }
+.vue.active { display: block; }
+
+/* ---------- Accueil ---------- */
+#v-accueil.active { height: 100vh; overflow: hidden; }
+.dash {
+  display: grid; height: 100vh; padding: 18px;
+  grid-template-columns: 3fr 2fr; grid-template-rows: 1fr auto auto;
+  grid-gap: 16px;
+}
+.carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 20px; padding: 20px 24px; }
+.horloge { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
+#heure { font-size: 150px; font-weight: 200; line-height: 1; letter-spacing: -4px; font-variant-numeric: tabular-nums; }
+#date { font-size: 30px; margin-top: 10px; }
+.fete { font-size: 22px; color: var(--accent); margin-top: 12px; }
+
+.meteo { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.m-ville { font-size: 16px; color: var(--doux); }
+.m-actuel { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 6px 0; }
+.m-icone { font-size: 64px; margin-right: 14px; line-height: 1; }
+.m-temp { font-size: 64px; font-weight: 300; line-height: 1; }
+.m-desc { font-size: 20px; }
+.m-details { font-size: 15px; color: var(--doux); margin-bottom: 10px; }
+.m-jours { display: -webkit-flex; display: flex; margin-top: auto; border-top: 1px solid var(--ligne); padding-top: 10px; }
+.m-jour { -webkit-flex: 1; flex: 1; text-align: center; font-size: 15px; }
+.m-jour b { display: block; font-weight: 600; }
+.m-jour .ic { font-size: 28px; display: block; line-height: 1.3; }
+.m-maj { font-size: 13px; color: var(--doux); margin-top: 8px; }
+
+.eph { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 0; padding: 16px 0; }
+.eph > div { padding: 0 24px; border-left: 1px solid var(--ligne); }
+.eph > div:first-child { border-left: 0; }
+.eph h3 { margin: 0 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--doux); font-weight: 600; }
+.eph .grand { font-size: 22px; }
+.eph .petit { font-size: 15px; color: var(--doux); }
+
+.actions { grid-column: 1 / -1; display: -webkit-flex; display: flex; }
+.actions .gros { -webkit-flex: 1; flex: 1; font-size: 26px; padding: 18px; border-radius: 18px; }
+.actions .icone { margin-left: 16px; font-size: 26px; padding: 18px 26px; border-radius: 18px; }
+.alerte { grid-column: 1 / -1; background: var(--accent-doux); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
+.dash.avec-alerte { grid-template-rows: 1fr auto auto auto; }
+
+@media (orientation: portrait) {
+  .dash { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
+  .dash.avec-alerte { grid-template-rows: auto 1fr auto auto auto; }
+  #heure { font-size: 130px; }
+}
+
+/* ---------- Barres ---------- */
+.barre {
+  position: -webkit-sticky; position: sticky; top: 0; z-index: 5;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  padding: 14px 18px; background: var(--fond); border-bottom: 1px solid var(--ligne);
+}
+.barre > * { margin-right: 12px; }
+.barre > *:last-child { margin-right: 0; }
+.barre .titre { -webkit-flex: 1; flex: 1; font-size: 22px; font-weight: 600; }
+.barre input[type=search] { -webkit-flex: 1; flex: 1; }
+.contenu { padding: 18px; max-width: 1100px; margin: 0 auto; }
+
+/* ---------- Liste ---------- */
+.puces { padding: 12px 18px 0; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.puce { display: inline-block; margin: 0 8px 8px 0; padding: 8px 16px; border-radius: 20px; font-size: 16px; }
+.puce.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.grille { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 14px; }
+@media (orientation: portrait) { .grille { grid-template-columns: 1fr 1fr; } }
+.fiche { background: var(--carte); border: 1px solid var(--ligne); border-radius: 16px; padding: 16px; cursor: pointer; }
+.fiche h4 { margin: 0 0 6px; font-size: 20px; }
+.fiche .meta { font-size: 14px; color: var(--doux); }
+.badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--accent-doux); margin-top: 8px; }
+.vide { text-align: center; padding: 60px 20px; color: var(--doux); }
+
+/* ---------- Recette ---------- */
+.r-titre { font-size: 34px; margin: 4px 0 6px; line-height: 1.15; }
+.r-meta { color: var(--doux); font-size: 18px; margin-bottom: 18px; }
+.r-meta span { margin-right: 18px; }
+.r-corps { display: grid; grid-template-columns: 1fr 1.6fr; grid-gap: 24px; }
+@media (orientation: portrait) { .r-corps { grid-template-columns: 1fr; } }
+.r-corps h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--doux); margin: 0 0 10px; }
+.r-ingr, .r-etapes { list-style: none; margin: 0; padding: 0; }
+.r-ingr li { font-size: 21px; padding: 10px 12px; border-bottom: 1px solid var(--ligne); cursor: pointer; }
+.r-ingr li:before { content: "○  "; color: var(--accent); }
+.r-ingr li.fait { color: var(--doux); text-decoration: line-through; }
+.r-ingr li.fait:before { content: "●  "; }
+.r-etapes { counter-reset: e; }
+.r-etapes li { counter-increment: e; font-size: 22px; padding: 12px 12px 12px 56px; position: relative; border-radius: 12px; margin-bottom: 6px; cursor: pointer; }
+.r-etapes li:before { content: counter(e); position: absolute; left: 10px; top: 10px; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 17px; background: var(--accent-doux); font-size: 18px; font-weight: 600; }
+.r-etapes li.courante { background: var(--accent-doux); }
+.r-etapes li.courante:before { background: var(--accent); color: #fff; }
+.r-notes { margin-top: 20px; padding: 14px 16px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; font-size: 19px; }
+.astuce { font-size: 14px; color: var(--doux); margin-top: 18px; }
+
+/* ---------- Formulaires ---------- */
+.champ { margin-bottom: 16px; }
+.champ label { display: block; font-weight: 600; margin-bottom: 6px; }
+.champ .aide { font-size: 14px; color: var(--doux); font-weight: normal; }
+.ligne3 { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 12px; }
+.bloc { background: var(--carte); border: 1px solid var(--ligne); border-radius: 16px; padding: 18px; margin-bottom: 18px; }
+.bloc h2 { margin: 0 0 10px; font-size: 22px; }
+.bloc p { margin: 0 0 12px; }
+.boutons button { margin: 0 8px 8px 0; }
+.resultats button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 30px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+  background: #2b2420; color: #fff; padding: 12px 22px; border-radius: 24px; font-size: 17px;
+  opacity: 0; -webkit-transition: opacity .3s; transition: opacity .3s; pointer-events: none; z-index: 20;
+}
+#toast.visible { opacity: 0.95; }
+</style>
+</head>
+<body>
+
+<!-- ================= ACCUEIL ================= -->
+<div id="v-accueil" class="vue active">
+  <div class="dash" id="dash">
+    <section class="carte horloge">
+      <div id="heure">--:--</div>
+      <div id="date"></div>
+      <div id="fete" class="fete"></div>
+    </section>
+
+    <section class="carte meteo" id="meteo">
+      <div class="m-ville" id="m-ville"></div>
+      <div class="doux" style="margin-top:20px">Chargement de la météo…</div>
+    </section>
+
+    <section class="carte eph">
+      <div>
+        <h3>Soleil</h3>
+        <div class="grand" id="e-soleil">—</div>
+        <div class="petit" id="e-jour"></div>
+      </div>
+      <div>
+        <h3>Lune</h3>
+        <div class="grand" id="e-lune">—</div>
+        <div class="petit" id="e-lune2"></div>
+      </div>
+      <div>
+        <h3>Calendrier</h3>
+        <div class="grand" id="e-sem">—</div>
+        <div class="petit" id="e-an"></div>
+      </div>
+    </section>
+
+    <div id="alerte" class="alerte cache"></div>
+
+    <div class="actions">
+      <button class="gros principal" id="btn-recettes">📖 Mes recettes <span id="nb-rec"></span></button>
+      <button class="icone" id="btn-reglages" aria-label="Réglages">⚙️</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LISTE ================= -->
+<div id="v-liste" class="vue">
+  <div class="barre">
+    <button id="l-retour">← Accueil</button>
+    <input type="search" id="l-cherche" placeholder="Chercher une recette ou un ingrédient…" autocomplete="off" autocorrect="off">
+    <button class="principal" id="l-ajout">＋ Nouvelle</button>
+  </div>
+  <div class="puces" id="l-puces"></div>
+  <div class="contenu"><div id="l-grille" class="grille"></div><div id="l-vide" class="vide cache"></div></div>
+</div>
+
+<!-- ================= RECETTE ================= -->
+<div id="v-recette" class="vue">
+  <div class="barre">
+    <button id="r-retour">← Recettes</button>
+    <div class="titre"></div>
+    <button id="r-modif">✏️ Modifier</button>
+    <button class="danger" id="r-suppr">Supprimer</button>
+  </div>
+  <div class="contenu" id="r-contenu"></div>
+</div>
+
+<!-- ================= FORMULAIRE ================= -->
+<div id="v-form" class="vue">
+  <div class="barre">
+    <button id="f-annuler">Annuler</button>
+    <div class="titre" id="f-titre-barre">Nouvelle recette</div>
+    <button class="principal" id="f-enreg">Enregistrer</button>
+  </div>
+  <div class="contenu">
+    <div class="champ"><label for="f-titre">Titre</label><input type="text" id="f-titre"></div>
+    <div class="ligne3">
+      <div class="champ"><label for="f-cat">Catégorie</label><input type="text" id="f-cat" list="f-cats" placeholder="Dessert, Plat…"><datalist id="f-cats"></datalist></div>
+      <div class="champ"><label for="f-pour">Pour</label><input type="text" id="f-pour" placeholder="4 personnes"></div>
+      <div class="champ"><label for="f-temps">Temps</label><input type="text" id="f-temps" placeholder="45 min"></div>
+    </div>
+    <div class="champ"><label for="f-ingr">Ingrédients <span class="aide">— un par ligne</span></label><textarea id="f-ingr" rows="7"></textarea></div>
+    <div class="champ"><label for="f-etapes">Préparation <span class="aide">— une étape par ligne, sans numéro</span></label><textarea id="f-etapes" rows="8"></textarea></div>
+    <div class="champ"><label for="f-notes">Notes <span class="aide">— facultatif</span></label><textarea id="f-notes" rows="3" style="min-height:80px"></textarea></div>
+  </div>
+</div>
+
+<!-- ================= RÉGLAGES ================= -->
+<div id="v-reglages" class="vue">
+  <div class="barre">
+    <button id="g-retour">← Accueil</button>
+    <div class="titre">Réglages</div>
+  </div>
+  <div class="contenu">
+    <div class="bloc">
+      <h2>Ville pour la météo</h2>
+      <p>Actuellement : <b id="g-ville"></b></p>
+      <div style="display:-webkit-flex;display:flex">
+        <input type="search" id="g-cherche" placeholder="Nom de la ville" style="-webkit-flex:1;flex:1;margin-right:10px" autocorrect="off">
+        <button id="g-chercher">Rechercher</button>
+      </div>
+      <div class="resultats" id="g-resultats" style="margin-top:10px"></div>
+    </div>
+
+    <div class="bloc" id="g-sauvegarde">
+      <h2>Sauvegarde des recettes</h2>
+      <p id="g-stats"></p>
+      <p class="doux" style="font-size:15px">Les recettes saisies sur l'iPad sont gardées dans Safari. Elles disparaîtraient si vous effaciez les données de Safari ou supprimiez l'icône de l'écran d'accueil. Exportez-les de temps en temps et collez le texte dans votre fichier <b>recettes.txt</b>.</p>
+      <div class="boutons">
+        <button id="g-exp-ajouts">Exporter mes ajouts</button>
+        <button id="g-exp-tout">Exporter toutes les recettes</button>
+      </div>
+      <div id="g-export" class="cache">
+        <textarea id="g-export-texte" rows="10"></textarea>
+        <div class="boutons" style="margin-top:10px">
+          <button class="principal" id="g-copier">Copier</button>
+          <button id="g-mail">Envoyer par e-mail</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bloc">
+      <h2>Importer des recettes</h2>
+      <p class="doux" style="font-size:15px">Collez du texte au format de recettes.txt, ou choisissez un fichier .txt. Une recette qui porte le même titre qu'une recette existante la remplace.</p>
+      <textarea id="g-import-texte" rows="6" placeholder="# Titre de la recette&#10;Catégorie : …"></textarea>
+      <div class="boutons" style="margin-top:10px">
+        <button class="principal" id="g-importer">Importer ce texte</button>
+        <button id="g-fichier-btn">Choisir un fichier…</button>
+        <input type="file" id="g-fichier" accept=".txt,text/plain" class="cache">
+      </div>
+    </div>
+
+    <div class="bloc">
+      <h2>Remise à zéro</h2>
+      <p class="doux" style="font-size:15px">Supprime les ajouts et modifications faits sur l'iPad. Les recettes du fichier ne sont pas touchées.</p>
+      <button class="danger" id="g-effacer">Effacer les ajouts de l'iPad</button>
+    </div>
+
+    <p class="doux" style="font-size:14px;text-align:center" id="g-version"></p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ======================= Outils ======================= */
+var $ = function (id) { return document.getElementById(id); };
+var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+var JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+var VERSION = '1.0';
+
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function maj1(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function lire(k, def) {
+  try { var v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; }
+}
+function ecrire(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; }
+}
+var toastTimer;
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('visible');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('visible'); }, 2600);
+}
+function montrer(id) {
+  var vues = document.querySelectorAll('.vue');
+  for (var i = 0; i < vues.length; i++) vues[i].classList.remove('active');
+  $(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+function sansAccents(s) {
+  s = String(s || '').toLowerCase();
+  if (s.normalize) s = s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return s;
+}
+function cle(titre) { return sansAccents(titre).replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+/* ======================= Fêtes du jour ======================= */
+/* Un « ! » devant = fête ou événement plutôt qu'un prénom. Modifiable librement. */
+var FETES = [
+ ['!Jour de l\'An','Basile','Geneviève','Odilon','Édouard','Mélaine','Raymond','Lucien','Alix','Guillaume','Paulin','Tatiana','Yvette','Nina','Rémi','Marcel','Roseline','Prisca','Marius','Sébastien','Agnès','Vincent','Barnard','François de Sales','!Conversion de saint Paul','Paule','Angèle','Thomas d\'Aquin','Gildas','Martine','Marcelle'],
+ ['Ella','!Chandeleur','Blaise','Véronique','Agathe','Gaston','Eugénie','Jacqueline','Apolline','Arnaud','!Notre-Dame de Lourdes','Félix','Béatrice','Valentin','Claude','Julienne','Alexis','Bernadette','Gabin','Aimée','Pierre Damien','Isabelle','Lazare','Modeste','Roméo','Nestor','Honorine','Romain','Auguste'],
+ ['Aubin','Charles le Bon','Guénolé','Casimir','Olive','Colette','Félicité','Jean de Dieu','Françoise','Vivien','Rosine','Justine','Rodrigue','Mathilde','Louise','Bénédicte','Patrice','Cyrille','Joseph','Herbert','Clémence','Léa','Victorien','Catherine de Suède','!Annonciation','Larissa','Habib','Gontran','Gwladys','Amédée','Benjamin'],
+ ['Hugues','Sandrine','Richard','Isidore','Irène','Marcellin','Jean-Baptiste de la Salle','Julie','Gautier','Fulbert','Stanislas','Jules','Ida','Maxime','Paterne','Benoît-Joseph','Anicet','Parfait','Emma','Odette','Anselme','Alexandre','Georges','Fidèle','Marc','Alida','Zita','Valérie','Catherine de Sienne','Robert'],
+ ['!Fête du Travail','Boris','Philippe et Jacques','Sylvain','Judith','Prudence','Gisèle','!Victoire 1945','Pacôme','Solange','Estelle','Achille','Rolande','Matthias','Denise','Honoré','Pascal','Éric','Yves','Bernardin','Constantin','Émile','Didier','Donatien','Sophie','Bérenger','Augustin de Cantorbéry','Germain','Aymar','Ferdinand','!Visitation de la Vierge'],
+ ['Justin','Blandine','Kévin','Clotilde','Igor','Norbert','Gilbert','Médard','Diane','Landry','Barnabé','Guy','Antoine de Padoue','Élisée','Germaine','Jean-François Régis','Hervé','Léonce','Romuald','Silvère','Rodolphe','Alban','Audrey','Jean-Baptiste','Prosper','Anthelme','Fernand','Irénée','Pierre et Paul','Martial'],
+ ['Thierry','Martinien','Thomas','Florent','Antoine','Mariette','Raoul','Thibault','Amandine','Ulrich','Benoît','Olivier','Henri et Joël','!Fête nationale','Donald','!Notre-Dame du Mont-Carmel','Charlotte','Frédéric','Arsène','Marina','Victor','Marie-Madeleine','Brigitte','Christine','Jacques','Anne et Joachim','Nathalie','Samson','Marthe','Juliette','Ignace de Loyola'],
+ ['Alphonse','Julien Eymard','Lydie','Jean-Marie Vianney','Abel','!Transfiguration','Gaétan','Dominique','Amour','Laurent','Claire','Clarisse','Hippolyte','Évrard','!Assomption','Armel','Hyacinthe','Hélène','Jean Eudes','Bernard','Christophe','Fabrice','Rose de Lima','Barthélemy','Louis','Natacha','Monique','Augustin','Sabine','Fiacre','Aristide'],
+ ['Gilles','Ingrid','Grégoire','Rosalie','Raïssa','Bertrand','Reine','!Nativité de la Vierge','Alain','Inès','Adelphe','Apollinaire','Aimé','!Croix glorieuse','Roland','Édith','Renaud','Nadège','Émilie','Davy','Matthieu','Maurice','Constant','Thècle','Hermann','Côme et Damien','Vincent de Paul','Venceslas','Michel, Gabriel et Raphaël','Jérôme'],
+ ['Thérèse de l\'Enfant-Jésus','Léger','Gérard','François d\'Assise','Fleur','Bruno','Serge','Pélagie','Denis','Ghislain','Firmin','Wilfried','Géraud','Juste','Thérèse d\'Avila','Edwige','Baudouin','Luc','René','Adeline','Céline','Élodie','Jean de Capistran','Florentin','Crépin','Dimitri','Émeline','Simon et Jude','Narcisse','Bienvenue','Quentin'],
+ ['!Toussaint','!Jour des défunts','Hubert','Charles','Sylvie','Bertille','Carine','Geoffroy','Théodore','Léon','!Armistice 1918','Christian','Brice','Sidoine','Albert','Marguerite','Élisabeth','Aude','Tanguy','Edmond','!Présentation de Marie','Cécile','Clément','Flora','Catherine','Delphine','Séverin','Jacques de la Marche','Saturnin','André'],
+ ['Florence','Viviane','François-Xavier','Barbara','Gérald','Nicolas','Ambroise','!Immaculée Conception','Pierre Fourier','Romaric','Daniel','Jeanne-Françoise de Chantal','Lucie','Odile','Ninon','Alice','Gaël','Gatien','Urbain','Théophile','Pierre Canisius','Françoise-Xavière','Armand','Adèle','!Noël','Étienne','Jean','!Saints Innocents','David','Roger','Sylvestre']
+];
+
+/* ======================= Soleil & Lune ======================= */
+var RAD = Math.PI / 180, JMS = 864e5, J1970 = 2440588, J2000 = 2451545, OBL = RAD * 23.4397;
+function soleil(date, lat, lon) {
+  var lw = RAD * -lon, phi = RAD * lat;
+  var d = date.valueOf() / JMS - 0.5 + J1970 - J2000;
+  var n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+  var ds = 0.0009 + lw / (2 * Math.PI) + n;
+  var M = RAD * (357.5291 + 0.98560028 * ds);
+  var C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  var L = M + C + RAD * 102.9372 + Math.PI;
+  var dec = Math.asin(Math.sin(L) * Math.sin(OBL));
+  var corr = 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+  var jMidi = J2000 + ds + corr;
+  var cosw = (Math.sin(-0.833 * RAD) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  if (cosw < -1 || cosw > 1) return null;
+  var w = Math.acos(cosw);
+  var jCouch = J2000 + 0.0009 + (w + lw) / (2 * Math.PI) + n + corr;
+  var jLever = jMidi - (jCouch - jMidi);
+  var deJ = function (j) { return new Date((j + 0.5 - J1970) * JMS); };
+  return { lever: deJ(jLever), coucher: deJ(jCouch) };
+}
+function midiLocal(d, decalJours) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (decalJours || 0), 12, 0, 0);
+}
+function duree(min) { var h = Math.floor(min / 60), m = Math.round(min % 60); if (m === 60) { h++; m = 0; } return h + ' h ' + pad(m); }
+
+var LUNAISON = 29.530588853;
+function lune(d) {
+  var ref = Date.UTC(2000, 0, 6, 18, 14);
+  var p = ((d.valueOf() - ref) / JMS / LUNAISON) % 1;
+  if (p < 0) p += 1;
+  var noms = [
+    [0.0339, '🌑', 'Nouvelle lune'], [0.2161, '🌒', 'Premier croissant'], [0.2839, '🌓', 'Premier quartier'],
+    [0.4661, '🌔', 'Gibbeuse croissante'], [0.5339, '🌕', 'Pleine lune'], [0.7161, '🌖', 'Gibbeuse décroissante'],
+    [0.7839, '🌗', 'Dernier quartier'], [0.9661, '🌘', 'Dernier croissant'], [1.01, '🌑', 'Nouvelle lune']
+  ];
+  var n; for (var i = 0; i < noms.length; i++) { if (p < noms[i][0]) { n = noms[i]; break; } }
+  return {
+    p: p, emoji: n[1], nom: n[2],
+    eclairee: Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100),
+    versPleine: ((0.5 - p + 1) % 1) * LUNAISON,
+    versNouvelle: ((1 - p) % 1) * LUNAISON
+  };
+}
+function semaineISO(d) {
+  var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  var j = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - j);
+  var debut = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return Math.ceil(((t - debut) / JMS + 1) / 7);
+}
+
+/* ======================= Ville & thème ======================= */
+var VILLE_DEFAUT = { nom: 'Paris', lat: 48.8566, lon: 2.3522 };
+function ville() { return lire('cuisine.ville', VILLE_DEFAUT); }
+
+var soleilDuJour = null;
+function appliquerTheme(d) {
+  var nuit;
+  if (soleilDuJour) nuit = d < soleilDuJour.lever || d > soleilDuJour.coucher;
+  else nuit = d.getHours() < 7 || d.getHours() >= 19;
+  if (nuit !== document.body.classList.contains('nuit')) document.body.classList.toggle('nuit', nuit);
+}
+
+/* ======================= Horloge & éphéméride ======================= */
+var jourAffiche = '';
+function majJour(d) {
+  $('date').textContent = maj1(JOURS[d.getDay()]) + ' ' + d.getDate() + (d.getDate() === 1 ? 'er' : '') + ' ' + MOIS[d.getMonth()] + ' ' + d.getFullYear();
+  var f = FETES[d.getMonth()][d.getDate() - 1] || '';
+  $('fete').textContent = f.charAt(0) === '!' ? '✦ ' + f.slice(1) : (f ? 'Bonne fête aux ' + f + ' !' : '');
+
+  var v = ville();
+  var s = soleil(midiLocal(d), v.lat, v.lon);
+  var hier = soleil(midiLocal(d, -1), v.lat, v.lon);
+  soleilDuJour = s;
+  if (s) {
+    var min = (s.coucher - s.lever) / 60000;
+    $('e-soleil').textContent = '↑ ' + hm(s.lever) + '   ↓ ' + hm(s.coucher);
+    var txt = 'Jour : ' + duree(min);
+    if (hier) {
+      var diff = Math.round(min - (hier.coucher - hier.lever) / 60000);
+      txt += diff === 0 ? ' (stable)' : ' (' + (diff > 0 ? '+' : '−') + Math.abs(diff) + ' min)';
+    }
+    $('e-jour').textContent = txt;
+  } else {
+    $('e-soleil').textContent = '—'; $('e-jour').textContent = '';
+  }
+
+  var l = lune(midiLocal(d));
+  $('e-lune').textContent = l.emoji + ' ' + l.nom;
+  var prochaine = l.p < 0.5
+    ? 'Pleine lune dans ' + Math.round(l.versPleine) + ' j'
+    : 'Nouvelle lune dans ' + Math.round(l.versNouvelle) + ' j';
+  if (Math.round(l.versPleine) === 0 || Math.round(l.versNouvelle) === 0) prochaine = '';
+  $('e-lune2').textContent = 'Éclairée à ' + l.eclairee + ' %' + (prochaine ? ' · ' + prochaine : '');
+
+  var an = d.getFullYear();
+  var nbJours = (an % 4 === 0 && an % 100 !== 0) || an % 400 === 0 ? 366 : 365;
+  var jAn = Math.round((Date.UTC(an, d.getMonth(), d.getDate()) - Date.UTC(an, 0, 1)) / JMS) + 1;
+  $('e-sem').textContent = 'Semaine ' + semaineISO(d);
+  var reste = nbJours - jAn;
+  $('e-an').textContent = 'Jour ' + jAn + ' · ' + (reste === 0 ? 'dernier jour de l\'année' : 'encore ' + reste + ' j dans l\'année');
+}
+function tic() {
+  var d = new Date();
+  var h = hm(d);
+  if ($('heure').textContent !== h) $('heure').textContent = h;
+  var j = d.toDateString();
+  if (j !== jourAffiche) { jourAffiche = j; majJour(d); }
+  appliquerTheme(d);
+}
+
+/* ======================= Météo ======================= */
+var WMO = {
+  0: ['☀️', 'Ciel dégagé', '🌙'], 1: ['🌤', 'Plutôt dégagé', '🌙'], 2: ['⛅', 'Partiellement nuageux', '☁️'], 3: ['☁️', 'Couvert'],
+  45: ['🌫', 'Brouillard'], 48: ['🌫', 'Brouillard givrant'],
+  51: ['🌦', 'Bruine légère'], 53: ['🌦', 'Bruine'], 55: ['🌧', 'Bruine forte'], 56: ['🌧', 'Bruine verglaçante'], 57: ['🌧', 'Bruine verglaçante'],
+  61: ['🌦', 'Pluie faible'], 63: ['🌧', 'Pluie'], 65: ['🌧', 'Forte pluie'], 66: ['🌧', 'Pluie verglaçante'], 67: ['🌧', 'Pluie verglaçante'],
+  71: ['🌨', 'Neige faible'], 73: ['🌨', 'Neige'], 75: ['❄️', 'Forte neige'], 77: ['🌨', 'Grains de neige'],
+  80: ['🌦', 'Averses'], 81: ['🌧', 'Averses'], 82: ['⛈', 'Fortes averses'], 85: ['🌨', 'Averses de neige'], 86: ['🌨', 'Averses de neige'],
+  95: ['⛈', 'Orage'], 96: ['⛈', 'Orage et grêle'], 99: ['⛈', 'Orage et grêle']
+};
+function wmo(code, nuit) {
+  var w = WMO[code] || ['🌡', '—'];
+  return { ic: nuit && w[2] ? w[2] : w[0], txt: w[1] };
+}
+function afficherMeteo(data, quand, horsLigne) {
+  var v = ville();
+  var c = data.current || {}, dly = data.daily || {};
+  var w = wmo(c.weather_code, c.is_day === 0);
+  var h = '<div class="m-ville">📍 ' + esc(v.nom) + '</div>';
+  h += '<div class="m-actuel"><div class="m-icone">' + w.ic + '</div><div><div class="m-temp">' + Math.round(c.temperature_2m) + '°</div></div></div>';
+  h += '<div class="m-desc">' + esc(w.txt) + '</div>';
+  h += '<div class="m-details">Ressenti ' + Math.round(c.apparent_temperature) + '° · Vent ' + Math.round(c.wind_speed_10m) + ' km/h · Humidité ' + Math.round(c.relative_humidity_2m) + ' %</div>';
+  h += '<div class="m-jours">';
+  var dates = dly.time || [];
+  for (var i = 0; i < Math.min(3, dates.length); i++) {
+    var p = dates[i].split('-');
+    var dj = new Date(+p[0], +p[1] - 1, +p[2]);
+    var nom = i === 0 ? 'Aujourd\'hui' : (i === 1 ? 'Demain' : JOURS_COURTS[dj.getDay()] + ' ' + dj.getDate());
+    var wj = wmo(dly.weather_code[i], false);
+    var pluie = dly.precipitation_probability_max ? dly.precipitation_probability_max[i] : null;
+    h += '<div class="m-jour"><b>' + nom + '</b><span class="ic">' + wj.ic + '</span>' +
+      Math.round(dly.temperature_2m_min[i]) + '° / ' + Math.round(dly.temperature_2m_max[i]) + '°' +
+      (pluie !== null && pluie !== undefined ? '<br><span class="doux">💧 ' + pluie + ' %</span>' : '') + '</div>';
+  }
+  h += '</div>';
+  h += '<div class="m-maj">' + (horsLigne ? '⚠️ Hors ligne — ' : '') + 'Mise à jour à ' + hm(new Date(quand)) + '</div>';
+  $('meteo').innerHTML = h;
+}
+function chargerMeteo() {
+  var v = ville();
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + v.lat + '&longitude=' + v.lon +
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&timezone=auto&forecast_days=3';
+  fetch(url).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (data) {
+    var t = Date.now();
+    ecrire('cuisine.meteo', { nom: v.nom, t: t, d: data });
+    afficherMeteo(data, t, false);
+  }).catch(function () {
+    var c = lire('cuisine.meteo', null);
+    if (c && c.nom === v.nom) afficherMeteo(c.d, c.t, true);
+    else $('meteo').innerHTML = '<div class="m-ville">📍 ' + esc(v.nom) + '</div><p class="doux">Météo indisponible pour le moment.</p>';
+  });
+}
+
+/* ======================= Recettes : format texte ======================= */
+function recetteVide() { return { titre: '', categorie: '', pour: '', temps: '', ingredients: [], etapes: [], notes: [] }; }
+function analyser(texte) {
+  var lignes = String(texte || '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  var res = [], r = null, section = 'meta', m;
+  for (var i = 0; i < lignes.length; i++) {
+    var t = lignes[i].trim();
+    if (/^#(?!#)/.test(t)) {
+      r = recetteVide(); r.titre = t.replace(/^#\s*/, ''); res.push(r); section = 'meta'; continue;
+    }
+    if (!r) continue;
+    var entete = null;
+    if (/^##/.test(t)) entete = sansAccents(t.replace(/^#+\s*/, ''));
+    else if (/^(ingr[ée]dients?|pr[ée]paration|[ée]tapes|notes?|astuces?)\s*:?\s*$/i.test(t)) entete = sansAccents(t);
+    if (entete !== null) {
+      if (entete.indexOf('ingr') === 0) section = 'ingredients';
+      else if (/^(prep|etape|recette|instruction)/.test(entete)) section = 'etapes';
+      else section = 'notes';
+      continue;
+    }
+    if (t === '') continue;
+    if (section === 'meta') {
+      m = t.match(/^([^:]+?)\s*:\s*(.*)$/);
+      var k = m ? sansAccents(m[1]) : '';
+      if (m && k.indexOf('categ') === 0) { r.categorie = m[2]; continue; }
+      if (m && (k === 'pour' || k.indexOf('portion') === 0 || k.indexOf('personne') === 0)) { r.pour = m[2]; continue; }
+      if (m && (k === 'temps' || k === 'duree' || k.indexOf('temps') === 0)) { r.temps = m[2]; continue; }
+      r.notes.push(t); continue;
+    }
+    if (section === 'ingredients') r.ingredients.push(t.replace(/^[-•*–]\s*/, ''));
+    else if (section === 'etapes') r.etapes.push(t.replace(/^(\d+\s*[.):-]|[-•*–])\s*/, ''));
+    else r.notes.push(t);
+  }
+  return res.filter(function (x) { return x.titre; });
+}
+function versTexte(r) {
+  var s = '# ' + r.titre + '\n';
+  if (r.categorie) s += 'Catégorie : ' + r.categorie + '\n';
+  if (r.pour) s += 'Pour : ' + r.pour + '\n';
+  if (r.temps) s += 'Temps : ' + r.temps + '\n';
+  s += '\n## Ingrédients\n';
+  r.ingredients.forEach(function (x) { s += '- ' + x + '\n'; });
+  s += '\n## Préparation\n';
+  r.etapes.forEach(function (x, i) { s += (i + 1) + '. ' + x + '\n'; });
+  if (r.notes && r.notes.length) s += '\n## Notes\n' + r.notes.join('\n') + '\n';
+  return s;
+}
+
+/* ======================= Recettes : stockage ======================= */
+var fichier = [];        // recettes lues dans recettes.txt
+var fichierCharge = false;
+function locales() { return lire('cuisine.locales', {}); }
+function ecrireLocales(o) {
+  if (!ecrire('cuisine.locales', o)) toast('⚠️ Impossible d\'enregistrer sur l\'iPad');
+}
+function indexFichier() {
+  var idx = {};
+  fichier.forEach(function (r) { idx[cle(r.titre)] = r; });
+  return idx;
+}
+// Après lecture du fichier : on retire de l'iPad ce qui est désormais identique au fichier.
+function nettoyer() {
+  var loc = locales(), idx = indexFichier(), change = false;
+  Object.keys(loc).forEach(function (k) {
+    var e = loc[k];
+    if (e.supprimee && !idx[k]) { delete loc[k]; change = true; }
+    else if (!e.supprimee && idx[k] && versTexte(idx[k]) === versTexte(e.r)) { delete loc[k]; change = true; }
+  });
+  if (change) ecrireLocales(loc);
+}
+function toutes() {
+  var idx = indexFichier(), loc = locales(), map = {};
+  Object.keys(idx).forEach(function (k) { map[k] = { cle: k, r: idx[k], src: 'fichier' }; });
+  Object.keys(loc).forEach(function (k) {
+    var e = loc[k];
+    if (e.supprimee) delete map[k];
+    else map[k] = { cle: k, r: e.r, src: idx[k] ? 'modifiee' : 'ajoutee' };
+  });
+  return Object.keys(map).map(function (k) { return map[k]; })
+    .sort(function (a, b) { return a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0; });
+}
+function nonSauvegardees() {
+  var loc = locales(), der = lire('cuisine.dernierExport', 0), n = 0;
+  Object.keys(loc).forEach(function (k) { if (loc[k].t > der) n++; });
+  return n;
+}
+function chargerFichier() {
+  var appliquer = function (texte) {
+    fichier = analyser(texte); fichierCharge = true; nettoyer(); rafraichir();
+  };
+  fetch('recettes.txt', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  }).then(function (t) {
+    ecrire('cuisine.fichier', t); appliquer(t);
+  }).catch(function () {
+    appliquer(lire('cuisine.fichier', ''));
+  });
+}
+
+/* ======================= Recettes : affichage ======================= */
+var filtreCat = '';
+function rafraichir() {
+  var tout = toutes();
+  $('nb-rec').textContent = tout.length ? '(' + tout.length + ')' : '';
+  var n = nonSauvegardees();
+  var al = $('alerte');
+  if (n > 0) {
+    al.innerHTML = '⚠️ ' + n + (n > 1 ? ' recettes saisies ou modifiées' : ' recette saisie ou modifiée') + ' sur l\'iPad ' + (n > 1 ? 'ne sont' : 'n\'est') + ' pas encore sauvegardée' + (n > 1 ? 's' : '') + '. <u>Toucher pour exporter</u>';
+    al.classList.remove('cache'); $('dash').classList.add('avec-alerte');
+  } else { al.classList.add('cache'); $('dash').classList.remove('avec-alerte'); }
+  if ($('v-liste').classList.contains('active')) afficherListe();
+}
+function categories(tout) {
+  var vu = {}, res = [];
+  tout.forEach(function (x) {
+    var c = (x.r.categorie || '').trim(); if (!c) return;
+    var k = sansAccents(c); if (!vu[k]) { vu[k] = 1; res.push(c); }
+  });
+  return res.sort(function (a, b) { return sansAccents(a) < sansAccents(b) ? -1 : 1; });
+}
+function afficherListe() {
+  var tout = toutes();
+  var cats = categories(tout);
+  var ph = '<button class="puce' + (filtreCat ? '' : ' on') + '" data-cat="">Toutes</button>';
+  cats.forEach(function (c) {
+    ph += '<button class="puce' + (sansAccents(c) === filtreCat ? ' on' : '') + '" data-cat="' + esc(sansAccents(c)) + '">' + esc(c) + '</button>';
+  });
+  $('l-puces').innerHTML = ph;
+
+  var q = cle($('l-cherche').value);
+  var liste = tout.filter(function (x) {
+    if (filtreCat && sansAccents(x.r.categorie) !== filtreCat) return false;
+    if (!q) return true;
+    return cle(x.r.titre + ' ' + x.r.categorie + ' ' + x.r.ingredients.join(' ')).indexOf(q) !== -1;
+  });
+  var h = '';
+  liste.forEach(function (x) {
+    var meta = [];
+    if (x.r.categorie) meta.push(esc(x.r.categorie));
+    if (x.r.temps) meta.push('⏱ ' + esc(x.r.temps));
+    if (x.r.pour) meta.push('👥 ' + esc(x.r.pour));
+    h += '<div class="fiche" data-cle="' + esc(x.cle) + '"><h4>' + esc(x.r.titre) + '</h4><div class="meta">' + meta.join(' · ') + '</div>' +
+      (x.src === 'ajoutee' ? '<span class="badge">ajoutée sur l\'iPad</span>' : x.src === 'modifiee' ? '<span class="badge">modifiée sur l\'iPad</span>' : '') + '</div>';
+  });
+  $('l-grille').innerHTML = h;
+  var vide = $('l-vide');
+  if (!liste.length) {
+    vide.textContent = tout.length ? 'Aucune recette ne correspond.' : (fichierCharge ? 'Aucune recette pour l\'instant. Ajoutez-en dans recettes.txt ou avec « ＋ Nouvelle ».' : 'Chargement…');
+    vide.classList.remove('cache');
+  } else vide.classList.add('cache');
+}
+
+var recetteCourante = null;
+function trouver(k) {
+  var t = toutes();
+  for (var i = 0; i < t.length; i++) if (t[i].cle === k) return t[i];
+  return null;
+}
+function ouvrirRecette(k) {
+  var x = trouver(k); if (!x) return;
+  recetteCourante = x;
+  var r = x.r, h = '';
+  h += '<h1 class="r-titre">' + esc(r.titre) + '</h1><div class="r-meta">';
+  if (r.categorie) h += '<span>🏷 ' + esc(r.categorie) + '</span>';
+  if (r.pour) h += '<span>👥 ' + esc(r.pour) + '</span>';
+  if (r.temps) h += '<span>⏱ ' + esc(r.temps) + '</span>';
+  h += '</div><div class="r-corps"><div><h2>Ingrédients</h2><ul class="r-ingr">';
+  r.ingredients.forEach(function (i) { h += '<li>' + esc(i) + '</li>'; });
+  h += '</ul></div><div><h2>Préparation</h2><ol class="r-etapes">';
+  r.etapes.forEach(function (e) { h += '<li>' + esc(e) + '</li>'; });
+  h += '</ol>';
+  if (r.notes && r.notes.length) h += '<div class="r-notes">📝 ' + r.notes.map(esc).join('<br>') + '</div>';
+  h += '<div class="astuce">Astuce : touchez un ingrédient pour le cocher, et une étape pour la surligner.</div></div></div>';
+  $('r-contenu').innerHTML = h;
+  montrer('v-recette');
+}
+
+/* ======================= Formulaire ======================= */
+var cleEnEdition = null;
+function ouvrirFormulaire(x) {
+  cleEnEdition = x ? x.cle : null;
+  var r = x ? x.r : recetteVide();
+  $('f-titre-barre').textContent = x ? 'Modifier la recette' : 'Nouvelle recette';
+  $('f-titre').value = r.titre; $('f-cat').value = r.categorie; $('f-pour').value = r.pour; $('f-temps').value = r.temps;
+  $('f-ingr').value = r.ingredients.join('\n');
+  $('f-etapes').value = r.etapes.join('\n');
+  $('f-notes').value = (r.notes || []).join('\n');
+  $('f-cats').innerHTML = categories(toutes()).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  montrer('v-form');
+}
+function lignes(id, motif) {
+  return $(id).value.split(/\r?\n/).map(function (l) { return l.trim().replace(motif, ''); })
+    .filter(function (l) { return l; });
+}
+function enregistrerFormulaire() {
+  var r = recetteVide();
+  r.titre = $('f-titre').value.trim().replace(/^#+\s*/, '');
+  if (!r.titre) { toast('Il faut au moins un titre'); $('f-titre').focus(); return; }
+  r.categorie = $('f-cat').value.trim(); r.pour = $('f-pour').value.trim(); r.temps = $('f-temps').value.trim();
+  r.ingredients = lignes('f-ingr', /^[-•*–]\s*/);
+  r.etapes = lignes('f-etapes', /^(\d+\s*[.):-]|[-•*–])\s*/);
+  r.notes = lignes('f-notes', /^$/);
+  var k = cle(r.titre);
+  var existante = trouver(k);
+  if (existante && k !== cleEnEdition && !confirm('Une recette « ' + existante.r.titre + ' » existe déjà. La remplacer ?')) return;
+
+  var loc = locales(), idx = indexFichier();
+  if (cleEnEdition && cleEnEdition !== k) {
+    if (idx[cleEnEdition]) loc[cleEnEdition] = { supprimee: true, t: Date.now() };
+    else delete loc[cleEnEdition];
+  }
+  if (idx[k] && versTexte(idx[k]) === versTexte(r)) delete loc[k];
+  else loc[k] = { r: r, t: Date.now() };
+  ecrireLocales(loc);
+  rafraichir();
+  toast('Recette enregistrée');
+  ouvrirRecette(k);
+}
+function supprimerRecette() {
+  var x = recetteCourante; if (!x) return;
+  var dansFichier = !!indexFichier()[x.cle];
+  var msg = 'Supprimer « ' + x.r.titre + ' » ?';
+  if (dansFichier) msg += '\n\nElle est aussi dans recettes.txt : pensez à l\'y retirer, sinon elle restera masquée seulement sur cet iPad.';
+  if (!confirm(msg)) return;
+  var loc = locales();
+  if (dansFichier) loc[x.cle] = { supprimee: true, t: Date.now() };
+  else delete loc[x.cle];
+  ecrireLocales(loc);
+  rafraichir();
+  toast('Recette supprimée');
+  montrer('v-liste'); afficherListe();
+}
+
+/* ======================= Réglages ======================= */
+function afficherReglages() {
+  $('g-ville').textContent = ville().nom;
+  var loc = locales(), aj = 0, mo = 0, su = 0, idx = indexFichier();
+  Object.keys(loc).forEach(function (k) {
+    if (loc[k].supprimee) su++; else if (idx[k]) mo++; else aj++;
+  });
+  var der = lire('cuisine.dernierExport', 0);
+  $('g-stats').innerHTML = '<b>' + fichier.length + '</b> recette' + (fichier.length > 1 ? 's' : '') + ' dans recettes.txt · <b>' + aj + '</b> ajoutée' + (aj > 1 ? 's' : '') +
+    ', <b>' + mo + '</b> modifiée' + (mo > 1 ? 's' : '') + (su ? ', <b>' + su + '</b> supprimée' + (su > 1 ? 's' : '') : '') + ' sur l\'iPad.<br>' +
+    '<span class="doux">Dernier export : ' + (der ? new Date(der).toLocaleDateString('fr-FR') + ' à ' + hm(new Date(der)) : 'jamais') + '</span>';
+  $('g-export').classList.add('cache');
+  $('g-resultats').innerHTML = '';
+  $('g-version').textContent = 'Tablette cuisine · version ' + VERSION;
+  montrer('v-reglages');
+}
+function exporter(seulementAjouts) {
+  var liste = toutes().filter(function (x) { return !seulementAjouts || x.src !== 'fichier'; });
+  if (!liste.length) { toast(seulementAjouts ? 'Aucun ajout à exporter' : 'Aucune recette'); return; }
+  var texte = liste.map(function (x) { return versTexte(x.r); }).join('\n\n');
+  if (seulementAjouts) {
+    var suppr = Object.keys(locales()).filter(function (k) { return locales()[k].supprimee; });
+    if (suppr.length) texte = '# (À RETIRER du fichier : ' + suppr.map(function (k) { return indexFichier()[k] ? indexFichier()[k].titre : k; }).join(', ') + ' — supprimez aussi cette ligne)\n\n' + texte;
+  }
+  $('g-export-texte').value = texte;
+  $('g-export').classList.remove('cache');
+}
+function marquerExporte() { ecrire('cuisine.dernierExport', Date.now()); rafraichir(); }
+function copierExport() {
+  var ta = $('g-export-texte');
+  ta.focus(); ta.setSelectionRange(0, ta.value.length);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.blur();
+  if (ok) { toast('Texte copié ✔'); marquerExporte(); }
+  else toast('Sélectionnez le texte et copiez-le à la main');
+}
+function mailExport() {
+  marquerExporte();
+  window.location.href = 'mailto:?subject=' + encodeURIComponent('Recettes de la tablette') + '&body=' + encodeURIComponent($('g-export-texte').value);
+}
+function importer(texte) {
+  var recs = analyser(texte);
+  if (!recs.length) { toast('Aucune recette trouvée dans ce texte'); return; }
+  var loc = locales(), idx = indexFichier(), n = 0;
+  recs.forEach(function (r) {
+    var k = cle(r.titre);
+    if (idx[k] && versTexte(idx[k]) === versTexte(r)) { delete loc[k]; return; }
+    loc[k] = { r: r, t: Date.now() }; n++;
+  });
+  ecrireLocales(loc);
+  $('g-import-texte').value = '';
+  rafraichir(); afficherReglages();
+  toast(recs.length + ' recette' + (recs.length > 1 ? 's' : '') + ' importée' + (recs.length > 1 ? 's' : ''));
+}
+function chercherVille() {
+  var q = $('g-cherche').value.trim(); if (!q) return;
+  $('g-resultats').innerHTML = '<p class="doux">Recherche…</p>';
+  fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&format=json&name=' + encodeURIComponent(q))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var res = d.results || [];
+      if (!res.length) { $('g-resultats').innerHTML = '<p class="doux">Aucune ville trouvée.</p>'; return; }
+      $('g-resultats').innerHTML = res.map(function (v, i) {
+        return '<button data-i="' + i + '"><b>' + esc(v.name) + '</b> <span class="doux">' + esc([v.admin2, v.admin1, v.country].filter(Boolean).join(', ')) + '</span></button>';
+      }).join('');
+      $('g-resultats').onclick = function (e) {
+        var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+        var v = res[+b.getAttribute('data-i')];
+        ecrire('cuisine.ville', { nom: v.name, lat: v.latitude, lon: v.longitude });
+        jourAffiche = ''; tic(); chargerMeteo();
+        toast('Ville : ' + v.name); afficherReglages();
+      };
+    })
+    .catch(function () { $('g-resultats').innerHTML = '<p class="doux">Recherche impossible (pas de connexion ?).</p>'; });
+}
+
+/* ======================= Événements ======================= */
+function surClic(id, fn) { $(id).addEventListener('click', fn); }
+surClic('btn-recettes', function () { $('l-cherche').value = ''; afficherListe(); montrer('v-liste'); });
+surClic('btn-reglages', afficherReglages);
+surClic('alerte', function () { afficherReglages(); exporter(true); setTimeout(function () { $('g-sauvegarde').scrollIntoView(); }, 50); });
+surClic('l-retour', function () { montrer('v-accueil'); });
+surClic('l-ajout', function () { ouvrirFormulaire(null); });
+$('l-cherche').addEventListener('input', afficherListe);
+surClic('l-puces', function (e) {
+  var b = e.target; if (!b.hasAttribute('data-cat')) return;
+  filtreCat = b.getAttribute('data-cat'); afficherListe();
+});
+surClic('l-grille', function (e) {
+  var f = e.target.closest ? e.target.closest('.fiche') : null;
+  if (f) ouvrirRecette(f.getAttribute('data-cle'));
+});
+surClic('r-retour', function () { afficherListe(); montrer('v-liste'); });
+surClic('r-modif', function () { ouvrirFormulaire(recetteCourante); });
+surClic('r-suppr', supprimerRecette);
+surClic('r-contenu', function (e) {
+  var li = e.target.closest ? e.target.closest('li') : null; if (!li) return;
+  if (li.parentNode.classList.contains('r-ingr')) li.classList.toggle('fait');
+  else {
+    var on = li.classList.contains('courante');
+    var tous = li.parentNode.children;
+    for (var i = 0; i < tous.length; i++) tous[i].classList.remove('courante');
+    if (!on) li.classList.add('courante');
+  }
+});
+surClic('f-annuler', function () {
+  if (cleEnEdition) ouvrirRecette(cleEnEdition); else { afficherListe(); montrer('v-liste'); }
+});
+surClic('f-enreg', enregistrerFormulaire);
+surClic('g-retour', function () { montrer('v-accueil'); });
+surClic('g-chercher', chercherVille);
+$('g-cherche').addEventListener('keydown', function (e) { if (e.keyCode === 13) chercherVille(); });
+surClic('g-exp-ajouts', function () { exporter(true); });
+surClic('g-exp-tout', function () { exporter(false); });
+surClic('g-copier', copierExport);
+surClic('g-mail', mailExport);
+surClic('g-importer', function () { importer($('g-import-texte').value); });
+surClic('g-fichier-btn', function () { $('g-fichier').click(); });
+$('g-fichier').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  var lr = new FileReader();
+  lr.onload = function () { importer(lr.result); };
+  lr.readAsText(f, 'UTF-8');
+  this.value = '';
+});
+surClic('g-effacer', function () {
+  var n = Object.keys(locales()).length;
+  if (!n) { toast('Rien à effacer'); return; }
+  if (!confirm('Effacer définitivement ' + n + ' ajout(s)/modification(s) faits sur l\'iPad ?')) return;
+  ecrireLocales({}); rafraichir(); afficherReglages(); toast('Ajouts effacés');
+});
+
+/* ======================= Démarrage ======================= */
+var cacheMeteo = lire('cuisine.meteo', null);
+if (cacheMeteo && cacheMeteo.nom === ville().nom) afficherMeteo(cacheMeteo.d, cacheMeteo.t, false);
+tic();
+setInterval(tic, 1000);
+chargerMeteo();
+setInterval(chargerMeteo, 30 * 60 * 1000);
+chargerFichier();
+setInterval(chargerFichier, 60 * 60 * 1000);
+// Recharge la page chaque nuit vers 3 h pour récupérer d'éventuelles mises à jour.
+setInterval(function () {
+  var d = new Date();
+  if (d.getHours() === 3 && d.getMinutes() === 0 && navigator.onLine !== false && $('v-accueil').classList.contains('active')) location.reload();
+}, 60 * 1000);
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+})();
+</script>
+</body>
+</html>

@@ -133,6 +133,11 @@ textarea { min-height: 140px; resize: vertical; }
 .r-etapes li:before { content: counter(e); position: absolute; left: 10px; top: 10px; width: 34px; height: 34px; line-height: 34px; text-align: center; border-radius: 17px; background: var(--accent-doux); font-size: 18px; font-weight: 600; }
 .r-etapes li.courante { background: var(--accent-doux); }
 .r-etapes li.courante:before { background: var(--accent); color: #fff; }
+.r-intro { font-size: 18px; color: var(--doux); font-style: italic; margin: -6px 0 20px; max-width: 900px; }
+.r-ingr li.sous { font-weight: 800; color: var(--accent); border-bottom: 0; padding-top: 18px; cursor: default; }
+.r-ingr li.sous:before { content: ""; }
+.r-etapes li.sous { counter-increment: none; padding: 14px 12px 4px; font-weight: 800; font-size: 20px; color: var(--accent); cursor: default; }
+.r-etapes li.sous:before { display: none; }
 .r-notes { margin-top: 20px; padding: 14px 16px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; font-size: 19px; }
 .astuce { font-size: 14px; color: var(--doux); margin-top: 18px; }
 
@@ -234,8 +239,9 @@ textarea { min-height: 140px; resize: vertical; }
       <div class="champ"><label for="f-pour">Pour</label><input type="text" id="f-pour" placeholder="4 personnes"></div>
       <div class="champ"><label for="f-temps">Temps</label><input type="text" id="f-temps" placeholder="45 min"></div>
     </div>
-    <div class="champ"><label for="f-ingr">Ingrédients <span class="aide">— un par ligne</span></label><textarea id="f-ingr" rows="7"></textarea></div>
-    <div class="champ"><label for="f-etapes">Préparation <span class="aide">— une étape par ligne, sans numéro</span></label><textarea id="f-etapes" rows="8"></textarea></div>
+    <div class="champ"><label for="f-intro">Présentation <span class="aide">— facultatif</span></label><textarea id="f-intro" rows="2" style="min-height:70px"></textarea></div>
+    <div class="champ"><label for="f-ingr">Ingrédients <span class="aide">— un par ligne ; une ligne finissant par « : » devient un sous-titre</span></label><textarea id="f-ingr" rows="7"></textarea></div>
+    <div class="champ"><label for="f-etapes">Préparation <span class="aide">— une étape par ligne, sans numéro ; « : » en fin de ligne = sous-titre</span></label><textarea id="f-etapes" rows="8"></textarea></div>
     <div class="champ"><label for="f-notes">Notes <span class="aide">— facultatif</span></label><textarea id="f-notes" rows="3" style="min-height:80px"></textarea></div>
   </div>
 </div>
@@ -260,6 +266,7 @@ textarea { min-height: 140px; resize: vertical; }
     <div class="bloc" id="g-sauvegarde">
       <h2>Sauvegarde des recettes</h2>
       <p id="g-stats"></p>
+      <div class="boutons"><button id="g-synchro">🔄 Synchroniser maintenant</button></div>
       <p class="doux" style="font-size:15px">Les recettes saisies sur l'iPad sont gardées dans Safari. Elles disparaîtraient si vous effaciez les données de Safari ou supprimiez l'icône de l'écran d'accueil. Exportez-les de temps en temps et collez le texte dans votre fichier <b>recettes.txt</b>.</p>
       <div class="boutons">
         <button id="g-exp-ajouts">Exporter mes ajouts</button>
@@ -306,7 +313,7 @@ var $ = function (id) { return document.getElementById(id); };
 var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 var JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-var VERSION = '1.1';
+var VERSION = '1.2';
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -525,11 +532,35 @@ function chargerMeteo() {
   });
 }
 
-/* ======================= Recettes : format texte ======================= */
-function recetteVide() { return { titre: '', categorie: '', pour: '', temps: '', ingredients: [], etapes: [], notes: [] }; }
-function analyser(texte) {
-  var lignes = String(texte || '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
-  var res = [], r = null, section = 'meta', m;
+/* ======================= Recettes : lecture des textes ======================= */
+/* Deux formats acceptés :
+   1. le format structuré (« # Titre », « ## Ingrédients », « ## Préparation ») ;
+   2. le format libre, tel qu'on le copie d'un site : titre en 1re ligne, présentation,
+      une ligne contenant « ingrédients », puis une ligne « Les étapes… » / « Préparation ».
+   Une ligne qui finit par « : » devient un sous-titre (ex. « Pour la marinade : »). */
+function recetteVide() { return { titre: '', categorie: '', pour: '', temps: '', intro: [], ingredients: [], etapes: [], notes: [] }; }
+function estSous(x) { return /:\s*$/.test(x) && x.length < 90; }
+var PUCE = /^[-•*–·]\s*/;
+var NUMERO = /^(\d+\s*[.):-]|[-•*–·])\s*/;
+
+function analyser(texte, categorieParDefaut) {
+  texte = String(texte || '').replace(/^\uFEFF/, '');
+  var res = /^\s*#(?!#)/m.test(texte) ? analyserStructure(texte) : analyserLibre(texte);
+  res.forEach(function (r) { if (!r.categorie && categorieParDefaut) r.categorie = categorieParDefaut; });
+  return res.filter(function (x) { return x.titre; });
+}
+function lireMeta(r, t) {
+  var m = t.match(/^([^:]{2,20}?)\s*:\s*(.+)$/);
+  if (!m) return false;
+  var k = sansAccents(m[1]);
+  if (k.indexOf('categ') === 0) { r.categorie = m[2]; return true; }
+  if (k === 'pour' || k.indexOf('portion') === 0 || k.indexOf('personne') === 0) { r.pour = m[2]; return true; }
+  if (k === 'temps' || k === 'duree' || k.indexOf('temps') === 0) { r.temps = m[2]; return true; }
+  return false;
+}
+function analyserStructure(texte) {
+  var lignes = texte.split(/\r\n|\r|\n/);
+  var res = [], r = null, section = 'meta';
   for (var i = 0; i < lignes.length; i++) {
     var t = lignes[i].trim();
     if (/^#(?!#)/.test(t)) {
@@ -546,36 +577,168 @@ function analyser(texte) {
       continue;
     }
     if (t === '') continue;
-    if (section === 'meta') {
-      m = t.match(/^([^:]+?)\s*:\s*(.*)$/);
-      var k = m ? sansAccents(m[1]) : '';
-      if (m && k.indexOf('categ') === 0) { r.categorie = m[2]; continue; }
-      if (m && (k === 'pour' || k.indexOf('portion') === 0 || k.indexOf('personne') === 0)) { r.pour = m[2]; continue; }
-      if (m && (k === 'temps' || k === 'duree' || k.indexOf('temps') === 0)) { r.temps = m[2]; continue; }
-      r.notes.push(t); continue;
-    }
-    if (section === 'ingredients') r.ingredients.push(t.replace(/^[-•*–]\s*/, ''));
-    else if (section === 'etapes') r.etapes.push(t.replace(/^(\d+\s*[.):-]|[-•*–])\s*/, ''));
+    if (section === 'meta') { if (!lireMeta(r, t)) r.intro.push(t); }
+    else if (section === 'ingredients') r.ingredients.push(t.replace(PUCE, ''));
+    else if (section === 'etapes') r.etapes.push(t.replace(NUMERO, ''));
     else r.notes.push(t);
   }
-  return res.filter(function (x) { return x.titre; });
+  return res;
+}
+function analyserLibre(texte) {
+  var L = texte.split(/\r\n|\r|\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l; });
+  if (!L.length) return [];
+  var r = recetteVide(), etat = 'intro', m;
+  r.titre = L[0].replace(/^#+\s*/, '');
+  for (var i = 1; i < L.length; i++) {
+    var t = L[i], s = sansAccents(t);
+    var ligneCourte = t.length < 90 && !PUCE.test(t) && !/^\d/.test(t);
+    // Début des ingrédients : « Les ingrédients de la recette pour 4 personnes », « Ingrédients : »…
+    if (etat === 'intro' && ligneCourte && s.indexOf('ingredient') !== -1) {
+      etat = 'ingr';
+      m = t.match(/pour\s+(\d.*?)\s*:?\s*$/i);
+      if (m && !r.pour) r.pour = m[1];
+      continue;
+    }
+    // Début des étapes : « Les étapes de la recette », « Préparation », « Réalisation »…
+    if (etat !== 'etapes' && ligneCourte && t.length < 60 &&
+        /^((les|la|le)\s+)?(etapes|preparation|instructions|deroule|realisation|methode)\b/.test(s)) {
+      etat = 'etapes'; continue;
+    }
+    if (etat === 'intro') { if (!lireMeta(r, t)) r.intro.push(t); }
+    else if (etat === 'ingr') r.ingredients.push(t.replace(PUCE, ''));
+    else {
+      // « Étape 1 – Marinade des gambas » devient le sous-titre « Marinade des gambas : »
+      m = t.match(/^[ÉéEe]tape\s*\d+\s*[-–—:.)]*\s*(.*)$/);
+      if (m) { if (m[1]) r.etapes.push(m[1].replace(/\s*:?\s*$/, ' :')); continue; }
+      r.etapes.push(t.replace(NUMERO, ''));
+    }
+  }
+  // Temps tirés de la présentation : « 15 minutes de préparation et 15 minutes de cuisson »
+  if (!r.temps) {
+    var re = /(\d+\s*(?:h(?:eures?)?(?:\s*\d+)?|min(?:utes?)?))\s*(?:de|d['’])\s*(pr[ée]paration|cuisson|repos|marinade)/gi, parts = [];
+    var intro = r.intro.join(' ');
+    while ((m = re.exec(intro))) {
+      var duree = m[1].replace(/\s*minutes?/, ' min').replace(/\s*heures?/, ' h');
+      var quoi = sansAccents(m[2]) === 'preparation' ? 'Prép.' : maj1(m[2].toLowerCase());
+      parts.push(quoi + ' ' + duree);
+    }
+    r.temps = parts.join(' · ');
+  }
+  return [r];
 }
 function versTexte(r) {
   var s = '# ' + r.titre + '\n';
   if (r.categorie) s += 'Catégorie : ' + r.categorie + '\n';
   if (r.pour) s += 'Pour : ' + r.pour + '\n';
   if (r.temps) s += 'Temps : ' + r.temps + '\n';
+  (r.intro || []).forEach(function (x) { s += x + '\n'; });
   s += '\n## Ingrédients\n';
-  r.ingredients.forEach(function (x) { s += '- ' + x + '\n'; });
+  r.ingredients.forEach(function (x) { s += (estSous(x) ? '' : '- ') + x + '\n'; });
   s += '\n## Préparation\n';
-  r.etapes.forEach(function (x, i) { s += (i + 1) + '. ' + x + '\n'; });
+  var n = 0;
+  r.etapes.forEach(function (x) { s += estSous(x) ? x + '\n' : (++n) + '. ' + x + '\n'; });
   if (r.notes && r.notes.length) s += '\n## Notes\n' + r.notes.join('\n') + '\n';
   return s;
 }
 
-/* ======================= Recettes : stockage ======================= */
-var fichier = [];        // recettes lues dans recettes.txt
+/* ======================= Recettes : sources ======================= */
+/* 1. recettes.txt (plusieurs recettes au format structuré)
+   2. le dossier « recettes/ » du dépôt GitHub : un fichier .txt par recette, dans n'importe
+      quel format. Un sous-dossier donne la catégorie (recettes/Desserts/Tarte.txt).
+      La liste des fichiers est demandée à GitHub ; chaque fichier n'est retéléchargé que s'il a changé. */
+var fichier = [];          // toutes les recettes venant du dépôt
 var fichierCharge = false;
+var DEPOT = (function () {
+  var m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  if (!m) return null;
+  var seg = location.pathname.split('/').filter(function (x) { return x; });
+  var repo = seg.length && !/\.html?$/i.test(seg[0]) ? seg[0] : m[1] + '.github.io';
+  return { owner: m[1], repo: repo };
+})();
+var BASE = location.pathname.replace(/[^\/]*$/, '');
+function encoderChemin(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+function enJson(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+function lireTexte(url) {
+  return fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!window.TextDecoder || !r.arrayBuffer) return r.text();
+    return r.arrayBuffer().then(function (buf) {
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e) {
+        try { return new TextDecoder('windows-1252').decode(buf); }   // fichiers enregistrés sous Windows
+        catch (e2) { return new TextDecoder('utf-8').decode(buf); }
+      }
+    });
+  });
+}
+function recettesDuDossier(cache) {
+  var res = [];
+  Object.keys(cache.fichiers || {}).sort().forEach(function (p) {
+    var morceaux = p.split('/');
+    var cat = morceaux.length > 2 ? morceaux[morceaux.length - 2] : '';
+    var recs = analyser(cache.fichiers[p].texte, cat);
+    if (!recs.length) return;
+    recs.forEach(function (r) { r.source = p; res.push(r); });
+  });
+  return res;
+}
+function chargerTxt() {
+  return fetch('recettes.txt', { cache: 'no-store' }).then(function (r) {
+    if (r.status === 404) return '';
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  }).then(function (t) { ecrire('cuisine.fichier', t); return true; })
+    .catch(function () { return false; });
+}
+function chargerDossier() {
+  if (!DEPOT) return Promise.resolve(false);
+  var cache = lire('cuisine.dossier', { fichiers: {} });
+  var api = 'https://api.github.com/repos/' + DEPOT.owner + '/' + DEPOT.repo, branche;
+  return fetch(api).then(enJson).then(function (info) {
+    branche = info.default_branch || 'main';
+    return fetch(api + '/git/trees/' + encodeURIComponent(branche) + '?recursive=1').then(enJson);
+  }).then(function (arbre) {
+    var garde = {}, aCharger = [];
+    (arbre.tree || []).forEach(function (e) {
+      if (e.type !== 'blob' || !/^recettes\//i.test(e.path) || !/\.(txt|md)$/i.test(e.path)) return;
+      var anc = cache.fichiers[e.path];
+      if (anc && anc.sha === e.sha) garde[e.path] = anc; else aCharger.push(e);
+    });
+    return Promise.all(aCharger.map(function (e) {
+      var brut = 'https://raw.githubusercontent.com/' + DEPOT.owner + '/' + DEPOT.repo + '/' + encodeURIComponent(branche) + '/' + encoderChemin(e.path);
+      return lireTexte(BASE + encoderChemin(e.path))
+        .catch(function () { return lireTexte(brut); })      // fichier pas encore publié par GitHub Pages
+        .then(function (t) { garde[e.path] = { sha: e.sha, texte: t }; })
+        .catch(function () { if (cache.fichiers[e.path]) garde[e.path] = cache.fichiers[e.path]; });
+    })).then(function () {
+      ecrire('cuisine.dossier', { fichiers: garde, t: Date.now() });
+      return true;
+    });
+  }).catch(function () { return false; });
+}
+function recalculer() {
+  var dossier = recettesDuDossier(lire('cuisine.dossier', { fichiers: {} }));
+  fichier = analyser(lire('cuisine.fichier', '')).concat(dossier);
+  fichierCharge = true;
+}
+var derniereSynchro = { t: 0, ok: false };
+var synchroEnCours = false;
+function synchroniser(manuel) {
+  if (synchroEnCours) return;
+  synchroEnCours = true;
+  Promise.all([chargerTxt(), chargerDossier()]).then(function (ok) {
+    synchroEnCours = false;
+    recalculer();
+    var complet = ok[0] && (ok[1] || !DEPOT);
+    if (complet) nettoyer();
+    derniereSynchro = { t: Date.now(), ok: complet };
+    rafraichir();
+    if ($('v-reglages').classList.contains('active')) afficherReglages(true);
+    if (manuel) toast(complet ? 'Recettes à jour ✔' : 'Synchronisation impossible (connexion ?)');
+  });
+}
+
+/* ======================= Recettes : stockage sur l'iPad ======================= */
 function locales() { return lire('cuisine.locales', {}); }
 function ecrireLocales(o) {
   if (!ecrire('cuisine.locales', o)) toast('⚠️ Impossible d\'enregistrer sur l\'iPad');
@@ -585,7 +748,7 @@ function indexFichier() {
   fichier.forEach(function (r) { idx[cle(r.titre)] = r; });
   return idx;
 }
-// Après lecture du fichier : on retire de l'iPad ce qui est désormais identique au fichier.
+// Après synchronisation : on retire de l'iPad ce qui est désormais identique au dépôt.
 function nettoyer() {
   var loc = locales(), idx = indexFichier(), change = false;
   Object.keys(loc).forEach(function (k) {
@@ -610,19 +773,6 @@ function nonSauvegardees() {
   var loc = locales(), der = lire('cuisine.dernierExport', 0), n = 0;
   Object.keys(loc).forEach(function (k) { if (loc[k].t > der) n++; });
   return n;
-}
-function chargerFichier() {
-  var appliquer = function (texte) {
-    fichier = analyser(texte); fichierCharge = true; nettoyer(); rafraichir();
-  };
-  fetch('recettes.txt', { cache: 'no-store' }).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.text();
-  }).then(function (t) {
-    ecrire('cuisine.fichier', t); appliquer(t);
-  }).catch(function () {
-    appliquer(lire('cuisine.fichier', ''));
-  });
 }
 
 /* ======================= Recettes : affichage ======================= */
@@ -692,10 +842,13 @@ function ouvrirRecette(k) {
   if (r.categorie) h += '<span>🏷 ' + esc(r.categorie) + '</span>';
   if (r.pour) h += '<span>👥 ' + esc(r.pour) + '</span>';
   if (r.temps) h += '<span>⏱ ' + esc(r.temps) + '</span>';
-  h += '</div><div class="r-corps"><div><h2>Ingrédients</h2><ul class="r-ingr">';
-  r.ingredients.forEach(function (i) { h += '<li>' + esc(i) + '</li>'; });
+  h += '</div>';
+  if (r.intro && r.intro.length) h += '<div class="r-intro">' + r.intro.map(esc).join('<br>') + '</div>';
+  var li = function (x) { return estSous(x) ? '<li class="sous">' + esc(x.replace(/\s*:\s*$/, '')) + '</li>' : '<li>' + esc(x) + '</li>'; };
+  h += '<div class="r-corps"><div><h2>Ingrédients</h2><ul class="r-ingr">';
+  r.ingredients.forEach(function (i) { h += li(i); });
   h += '</ul></div><div><h2>Préparation</h2><ol class="r-etapes">';
-  r.etapes.forEach(function (e) { h += '<li>' + esc(e) + '</li>'; });
+  r.etapes.forEach(function (e) { h += li(e); });
   h += '</ol>';
   if (r.notes && r.notes.length) h += '<div class="r-notes">📝 ' + r.notes.map(esc).join('<br>') + '</div>';
   h += '<div class="astuce">Astuce : touchez un ingrédient pour le cocher, et une étape pour la surligner.</div></div></div>';
@@ -713,6 +866,7 @@ function ouvrirFormulaire(x) {
   $('f-ingr').value = r.ingredients.join('\n');
   $('f-etapes').value = r.etapes.join('\n');
   $('f-notes').value = (r.notes || []).join('\n');
+  $('f-intro').value = (r.intro || []).join('\n');
   $('f-cats').innerHTML = categories(toutes()).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
   montrer('v-form');
 }
@@ -725,9 +879,10 @@ function enregistrerFormulaire() {
   r.titre = $('f-titre').value.trim().replace(/^#+\s*/, '');
   if (!r.titre) { toast('Il faut au moins un titre'); $('f-titre').focus(); return; }
   r.categorie = $('f-cat').value.trim(); r.pour = $('f-pour').value.trim(); r.temps = $('f-temps').value.trim();
-  r.ingredients = lignes('f-ingr', /^[-•*–]\s*/);
-  r.etapes = lignes('f-etapes', /^(\d+\s*[.):-]|[-•*–])\s*/);
+  r.ingredients = lignes('f-ingr', PUCE);
+  r.etapes = lignes('f-etapes', NUMERO);
   r.notes = lignes('f-notes', /^$/);
+  r.intro = lignes('f-intro', /^$/);
   var k = cle(r.titre);
   var existante = trouver(k);
   if (existante && k !== cleEnEdition && !confirm('Une recette « ' + existante.r.titre + ' » existe déjà. La remplacer ?')) return;
@@ -748,7 +903,7 @@ function supprimerRecette() {
   var x = recetteCourante; if (!x) return;
   var dansFichier = !!indexFichier()[x.cle];
   var msg = 'Supprimer « ' + x.r.titre + ' » ?';
-  if (dansFichier) msg += '\n\nElle est aussi dans recettes.txt : pensez à l\'y retirer, sinon elle restera masquée seulement sur cet iPad.';
+  if (dansFichier) msg += '\n\nElle vient du dépôt GitHub (' + (x.r.source || 'recettes.txt') + ') : pensez à l\'y retirer, sinon elle restera seulement masquée sur cet iPad.';
   if (!confirm(msg)) return;
   var loc = locales();
   if (dansFichier) loc[x.cle] = { supprimee: true, t: Date.now() };
@@ -760,16 +915,20 @@ function supprimerRecette() {
 }
 
 /* ======================= Réglages ======================= */
-function afficherReglages() {
+function afficherReglages(silencieux) {
   $('g-ville').textContent = ville().nom;
   var loc = locales(), aj = 0, mo = 0, su = 0, idx = indexFichier();
   Object.keys(loc).forEach(function (k) {
     if (loc[k].supprimee) su++; else if (idx[k]) mo++; else aj++;
   });
   var der = lire('cuisine.dernierExport', 0);
-  $('g-stats').innerHTML = '<b>' + fichier.length + '</b> recette' + (fichier.length > 1 ? 's' : '') + ' dans recettes.txt · <b>' + aj + '</b> ajoutée' + (aj > 1 ? 's' : '') +
+  var nDossier = fichier.filter(function (r) { return r.source; }).length, nTxt = fichier.length - nDossier;
+  var sy = derniereSynchro.t ? (derniereSynchro.ok ? 'Dernière synchronisation à ' + hm(new Date(derniereSynchro.t)) : '⚠️ Dernière synchronisation incomplète (' + hm(new Date(derniereSynchro.t)) + ')') : 'Synchronisation en cours…';
+  $('g-stats').innerHTML = '<b>' + nDossier + '</b> recette' + (nDossier > 1 ? 's' : '') + ' dans le dossier « recettes » · <b>' + nTxt + '</b> dans recettes.txt<br>' +
+    '<span class="doux">' + sy + (DEPOT ? '' : ' — dossier « recettes » non lu : la page n\'est pas ouverte depuis GitHub Pages') + '</span><br><b>' + aj + '</b> ajoutée' + (aj > 1 ? 's' : '') +
     ', <b>' + mo + '</b> modifiée' + (mo > 1 ? 's' : '') + (su ? ', <b>' + su + '</b> supprimée' + (su > 1 ? 's' : '') : '') + ' sur l\'iPad.<br>' +
     '<span class="doux">Dernier export : ' + (der ? new Date(der).toLocaleDateString('fr-FR') + ' à ' + hm(new Date(der)) : 'jamais') + '</span>';
+  if (silencieux) return;
   $('g-export').classList.add('cache');
   $('g-resultats').innerHTML = '';
   $('g-version').textContent = 'Tablette cuisine · version ' + VERSION;
@@ -856,7 +1015,7 @@ surClic('r-retour', function () { afficherListe(); montrer('v-liste'); });
 surClic('r-modif', function () { ouvrirFormulaire(recetteCourante); });
 surClic('r-suppr', supprimerRecette);
 surClic('r-contenu', function (e) {
-  var li = e.target.closest ? e.target.closest('li') : null; if (!li) return;
+  var li = e.target.closest ? e.target.closest('li') : null; if (!li || li.classList.contains('sous')) return;
   if (li.parentNode.classList.contains('r-ingr')) li.classList.toggle('fait');
   else {
     var on = li.classList.contains('courante');
@@ -872,6 +1031,7 @@ surClic('f-enreg', enregistrerFormulaire);
 surClic('g-retour', function () { montrer('v-accueil'); });
 surClic('g-chercher', chercherVille);
 $('g-cherche').addEventListener('keydown', function (e) { if (e.keyCode === 13) chercherVille(); });
+surClic('g-synchro', function () { synchroniser(true); });
 surClic('g-exp-ajouts', function () { exporter(true); });
 surClic('g-exp-tout', function () { exporter(false); });
 surClic('g-copier', copierExport);
@@ -899,8 +1059,10 @@ tic();
 setInterval(tic, 1000);
 chargerMeteo();
 setInterval(chargerMeteo, 30 * 60 * 1000);
-chargerFichier();
-setInterval(chargerFichier, 60 * 60 * 1000);
+recalculer();
+rafraichir();
+synchroniser();
+setInterval(synchroniser, 60 * 60 * 1000);
 // Recharge la page chaque nuit vers 3 h pour récupérer d'éventuelles mises à jour.
 setInterval(function () {
   var d = new Date();

@@ -46,13 +46,13 @@ textarea { min-height: 140px; resize: vertical; }
 .vue.active { display: block; }
 
 /* ---------- Accueil ---------- */
-#v-accueil.active { height: 100vh; overflow: hidden; }
+#v-accueil.active { position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; }
 .dash {
-  display: grid; height: 100vh; padding: 18px;
-  grid-template-columns: 2fr 1fr; grid-template-rows: 1fr auto auto;
+  display: grid; height: 100%; padding: 22px 18px 16px;
+  grid-template-columns: 2fr 1fr; grid-template-rows: minmax(0, 1fr) auto auto;
   grid-gap: 16px;
 }
-.carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 20px; padding: 20px 24px; }
+.carte { overflow: hidden; background: var(--carte); border: 1px solid var(--ligne); border-radius: 20px; padding: 20px 24px; }
 .horloge { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
 #heure { font-size: 200px; font-weight: 500; line-height: 1; letter-spacing: -6px; font-variant-numeric: tabular-nums; }
 #date { font-size: 34px; font-weight: 600; margin-top: 12px; }
@@ -60,16 +60,19 @@ textarea { min-height: 140px; resize: vertical; }
 
 .meteo { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .m-ville { font-size: 17px; font-weight: 600; color: var(--doux); }
-.m-actuel { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 6px 0; }
-.m-icone { font-size: 56px; margin-right: 12px; line-height: 1; }
-.m-temp { font-size: 64px; font-weight: 600; line-height: 1; }
-.m-desc { font-size: 20px; font-weight: 700; }
-.m-details { font-size: 15px; color: var(--doux); margin-bottom: 10px; }
-.m-jours { display: -webkit-flex; display: flex; margin-top: auto; border-top: 1px solid var(--ligne); padding-top: 10px; }
-.m-jour { -webkit-flex: 1; flex: 1; text-align: center; font-size: 15px; font-weight: 600; }
+.m-actuel { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 4px 0 2px; }
+.m-icone { font-size: 76px; margin-right: 10px; line-height: 1; }
+.m-temp { font-size: 96px; font-weight: 700; line-height: 1; letter-spacing: -3px; }
+.m-desc { font-size: 25px; font-weight: 800; line-height: 1.2; }
+.m-minmax { font-size: 23px; font-weight: 700; margin-top: 6px; }
+.m-minmax span { margin-right: 14px; }
+.m-details { font-size: 18px; font-weight: 600; color: var(--doux); margin-top: 6px; line-height: 1.5; }
+.m-jours { display: -webkit-flex; display: flex; margin-top: auto; border-top: 1px solid var(--ligne); padding-top: 8px; }
+.m-jour { -webkit-flex: 1; flex: 1; text-align: center; font-size: 16px; font-weight: 600; }
 .m-jour b { display: block; font-weight: 800; }
-.m-jour .ic { font-size: 28px; display: block; line-height: 1.3; }
-.m-maj { font-size: 13px; color: var(--doux); margin-top: 8px; }
+.m-jour .ic { font-size: 26px; display: block; line-height: 1.25; }
+.m-maj { font-size: 13px; color: var(--doux); margin-top: 6px; }
+.m-maj.vieux { color: #b3261e; font-weight: 700; }
 
 .eph { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 0; padding: 16px 0; }
 .eph > div { padding: 0 20px; border-left: 1px solid var(--ligne); }
@@ -82,11 +85,11 @@ textarea { min-height: 140px; resize: vertical; }
 .actions .gros { -webkit-flex: 1; flex: 1; font-size: 28px; font-weight: 800; padding: 18px; border-radius: 18px; }
 .actions .icone { margin-left: 16px; font-size: 26px; padding: 18px 26px; border-radius: 18px; }
 .alerte { grid-column: 1 / -1; background: var(--accent-doux); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
-.dash.avec-alerte { grid-template-rows: 1fr auto auto auto; }
+.dash.avec-alerte { grid-template-rows: minmax(0, 1fr) auto auto auto; }
 
 @media (orientation: portrait) {
-  .dash { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
-  .dash.avec-alerte { grid-template-rows: auto 1fr auto auto auto; }
+  .dash { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .dash.avec-alerte { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
   #heure { font-size: 170px; }
   .eph .grand { font-size: 24px; }
   .eph > div { padding: 0 14px; }
@@ -313,7 +316,7 @@ var $ = function (id) { return document.getElementById(id); };
 var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 var JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-var VERSION = '1.2';
+var VERSION = '1.3';
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -488,44 +491,77 @@ function wmo(code, nuit) {
   var w = WMO[code] || ['🌡', '—'];
   return { ic: nuit && w[2] ? w[2] : w[0], txt: w[1] };
 }
+function dateISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function afficherMeteo(data, quand, horsLigne) {
   var v = ville();
   var c = data.current || {}, dly = data.daily || {};
-  var w = wmo(c.weather_code, c.is_day === 0);
-  var h = '<div class="m-ville">📍 ' + esc(v.nom) + '</div>';
-  h += '<div class="m-actuel"><div class="m-icone">' + w.ic + '</div><div><div class="m-temp">' + Math.round(c.temperature_2m) + '°</div></div></div>';
-  h += '<div class="m-desc">' + esc(w.txt) + '</div>';
-  h += '<div class="m-details">Ressenti ' + Math.round(c.apparent_temperature) + '° · Vent ' + Math.round(c.wind_speed_10m) + ' km/h · Humidité ' + Math.round(c.relative_humidity_2m) + ' %</div>';
-  h += '<div class="m-jours">';
   var dates = dly.time || [];
-  for (var i = 0; i < Math.min(3, dates.length); i++) {
+  var auj = new Date(), iAuj = dates.indexOf(dateISO(auj));
+  var vieux = Date.now() - quand > 2 * 60 * 60 * 1000;
+  var h = '<div class="m-ville">📍 ' + esc(v.nom) + '</div>';
+  if (iAuj !== -1 && !vieux) {
+    var w = wmo(c.weather_code, c.is_day === 0);
+    h += '<div class="m-actuel"><div class="m-icone">' + w.ic + '</div><div class="m-temp">' + Math.round(c.temperature_2m) + '°</div></div>';
+    h += '<div class="m-desc">' + esc(w.txt) + '</div>';
+  } else if (iAuj !== -1) {
+    // Données trop anciennes pour « maintenant » : on montre la prévision du jour.
+    var wa = wmo(dly.weather_code[iAuj], false);
+    h += '<div class="m-actuel"><div class="m-icone">' + wa.ic + '</div><div class="m-temp">' + Math.round(dly.temperature_2m_max[iAuj]) + '°</div></div>';
+    h += '<div class="m-desc">' + esc(wa.txt) + ' <span class="doux" style="font-size:16px">(prévision)</span></div>';
+  } else {
+    h += '<div class="m-desc" style="margin-top:20px">Pas de prévision récente pour aujourd\'hui.</div>';
+  }
+  if (iAuj !== -1) {
+    var pl = dly.precipitation_probability_max ? dly.precipitation_probability_max[iAuj] : null;
+    h += '<div class="m-minmax"><span>↓ ' + Math.round(dly.temperature_2m_min[iAuj]) + '°</span><span>↑ ' + Math.round(dly.temperature_2m_max[iAuj]) + '°</span>' +
+      (pl !== null && pl !== undefined ? '<span>💧 ' + pl + ' %</span>' : '') + '</div>';
+    if (!vieux) h += '<div class="m-details">Ressenti ' + Math.round(c.apparent_temperature) + '° · Vent ' + Math.round(c.wind_speed_10m) + ' km/h<br>Humidité ' + Math.round(c.relative_humidity_2m) + ' %</div>';
+  }
+  h += '<div class="m-jours">';
+  var debut = iAuj === -1 ? 0 : iAuj + 1, n = 0;
+  for (var i = debut; i < dates.length && n < 2; i++, n++) {
     var p = dates[i].split('-');
     var dj = new Date(+p[0], +p[1] - 1, +p[2]);
-    var nom = i === 0 ? 'Aujourd\'hui' : (i === 1 ? 'Demain' : JOURS_COURTS[dj.getDay()] + ' ' + dj.getDate());
+    var dem = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate() + 1);
+    var nom = dateISO(dj) === dateISO(dem) ? 'Demain' : JOURS_COURTS[dj.getDay()] + ' ' + dj.getDate();
     var wj = wmo(dly.weather_code[i], false);
     var pluie = dly.precipitation_probability_max ? dly.precipitation_probability_max[i] : null;
     h += '<div class="m-jour"><b>' + nom + '</b><span class="ic">' + wj.ic + '</span>' +
       Math.round(dly.temperature_2m_min[i]) + '° / ' + Math.round(dly.temperature_2m_max[i]) + '°' +
-      (pluie !== null && pluie !== undefined ? '<br><span class="doux">💧 ' + pluie + ' %</span>' : '') + '</div>';
+      (pluie !== null && pluie !== undefined ? ' <span class="doux">💧 ' + pluie + ' %</span>' : '') + '</div>';
   }
   h += '</div>';
-  h += '<div class="m-maj">' + (horsLigne ? '⚠️ Hors ligne — ' : '') + 'Mise à jour à ' + hm(new Date(quand)) + '</div>';
+  var dq = new Date(quand);
+  var quandTxt = dateISO(dq) === dateISO(auj) ? 'à ' + hm(dq) : 'le ' + dq.getDate() + '/' + pad(dq.getMonth() + 1) + ' à ' + hm(dq);
+  h += '<div class="m-maj' + (vieux ? ' vieux' : '') + '">' + (vieux || horsLigne ? '⚠️ ' : '') + 'Mise à jour ' + quandTxt + (vieux ? ' — toucher pour réessayer' : '') + '</div>';
   $('meteo').innerHTML = h;
 }
+// Sur iOS 12, une requête peut rester bloquée sans jamais échouer : on l'abandonne après un délai.
+function avecDelai(promesse, ms) {
+  return new Promise(function (ok, ko) {
+    var t = setTimeout(function () { ko(new Error('délai dépassé')); }, ms);
+    promesse.then(function (x) { clearTimeout(t); ok(x); }, function (e) { clearTimeout(t); ko(e); });
+  });
+}
+var meteoEnCours = false;
 function chargerMeteo() {
+  if (meteoEnCours) return;
   var v = ville();
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + v.lat + '&longitude=' + v.lon +
     '&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
-    '&timezone=auto&forecast_days=3';
-  fetch(url).then(function (r) {
+    '&timezone=auto&forecast_days=4';
+  meteoEnCours = true;
+  avecDelai(fetch(url, { cache: 'no-store' }), 20000).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }).then(function (data) {
+    meteoEnCours = false;
     var t = Date.now();
     ecrire('cuisine.meteo', { nom: v.nom, t: t, d: data });
     afficherMeteo(data, t, false);
   }).catch(function () {
+    meteoEnCours = false;
     var c = lire('cuisine.meteo', null);
     if (c && c.nom === v.nom) afficherMeteo(c.d, c.t, true);
     else $('meteo').innerHTML = '<div class="m-ville">📍 ' + esc(v.nom) + '</div><p class="doux">Météo indisponible pour le moment.</p>';
@@ -659,7 +695,7 @@ var BASE = location.pathname.replace(/[^\/]*$/, '');
 function encoderChemin(p) { return p.split('/').map(encodeURIComponent).join('/'); }
 function enJson(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
 function lireTexte(url) {
-  return fetch(url, { cache: 'no-store' }).then(function (r) {
+  return avecDelai(fetch(url, { cache: 'no-store' }), 20000).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     if (!window.TextDecoder || !r.arrayBuffer) return r.text();
     return r.arrayBuffer().then(function (buf) {
@@ -683,7 +719,7 @@ function recettesDuDossier(cache) {
   return res;
 }
 function chargerTxt() {
-  return fetch('recettes.txt', { cache: 'no-store' }).then(function (r) {
+  return avecDelai(fetch('recettes.txt', { cache: 'no-store' }), 20000).then(function (r) {
     if (r.status === 404) return '';
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.text();
@@ -694,9 +730,9 @@ function chargerDossier() {
   if (!DEPOT) return Promise.resolve(false);
   var cache = lire('cuisine.dossier', { fichiers: {} });
   var api = 'https://api.github.com/repos/' + DEPOT.owner + '/' + DEPOT.repo, branche;
-  return fetch(api).then(enJson).then(function (info) {
+  return avecDelai(fetch(api), 20000).then(enJson).then(function (info) {
     branche = info.default_branch || 'main';
-    return fetch(api + '/git/trees/' + encodeURIComponent(branche) + '?recursive=1').then(enJson);
+    return avecDelai(fetch(api + '/git/trees/' + encodeURIComponent(branche) + '?recursive=1'), 20000).then(enJson);
   }).then(function (arbre) {
     var garde = {}, aCharger = [];
     (arbre.tree || []).forEach(function (e) {
@@ -998,8 +1034,9 @@ function chercherVille() {
 /* ======================= Événements ======================= */
 function surClic(id, fn) { $(id).addEventListener('click', fn); }
 surClic('btn-recettes', function () { $('l-cherche').value = ''; afficherListe(); montrer('v-liste'); });
-surClic('btn-reglages', afficherReglages);
+surClic('btn-reglages', function () { afficherReglages(); });
 surClic('alerte', function () { afficherReglages(); exporter(true); setTimeout(function () { $('g-sauvegarde').scrollIntoView(); }, 50); });
+surClic('meteo', function () { toast('Mise à jour de la météo…'); chargerMeteo(); });
 surClic('l-retour', function () { montrer('v-accueil'); });
 surClic('l-ajout', function () { ouvrirFormulaire(null); });
 $('l-cherche').addEventListener('input', afficherListe);
@@ -1058,7 +1095,19 @@ if (cacheMeteo && cacheMeteo.nom === ville().nom) afficherMeteo(cacheMeteo.d, ca
 tic();
 setInterval(tic, 1000);
 chargerMeteo();
-setInterval(chargerMeteo, 30 * 60 * 1000);
+// Toutes les 5 min : si la météo a plus de 30 min, on la redemande.
+setInterval(function () {
+  var c = lire('cuisine.meteo', null);
+  if (!c || Date.now() - c.t > 30 * 60 * 1000) chargerMeteo();
+  else if (dateISO(new Date(c.t)) !== dateISO(new Date())) chargerMeteo();
+}, 5 * 60 * 1000);
+// En revenant sur l'appli (après une veille), on remet tout à jour.
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) return;
+  jourAffiche = ''; tic();
+  var c = lire('cuisine.meteo', null);
+  if (!c || Date.now() - c.t > 10 * 60 * 1000) chargerMeteo();
+});
 recalculer();
 rafraichir();
 synchroniser();
